@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPS Speedometer v2.1 - Digital HUD</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      background: #eef4fb;
+      color: #0f172a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 0px;
+      transition: background-color 0.25s ease;
+    }
+
+    .app-card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1.5px solid #2563eb;
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.12);
+      transition: transform 0.25s ease, max-width 0.25s ease;
+    }
+
+    /* HUD Mirror Mode (windshield reflection) */
+    body.hud-mode { background: #030712; color: #e2e8f0; }
+    body.hud-mode .app-card.mirrored { transform: scaleX(-1); }
+    body.hud-mode .app-card {
+      background: #091120;
+      border-color: #38bdf8;
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.16);
+    }
+    body.hud-mode .section-box,
+    body.hud-mode .stat-card,
+    body.hud-mode .result-box,
+    body.hud-mode .sat-note {
+      background: #0f1c33;
+      border-color: #1e3a5f;
+      color: #cbd5e1;
+    }
+    body.hud-mode .section-label,
+    body.hud-mode .stat-title,
+    body.hud-mode .result-label,
+    body.hud-mode .meta-row,
+    body.hud-mode .result-sub { color: #93c5fd; }
+    body.hud-mode #speedVal,
+    body.hud-mode .stat-number,
+    body.hud-mode .result-main { color: #38bdf8; }
+    body.hud-mode .heading-pill {
+      background: #0b2442;
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+    body.hud-mode .btn-secondary {
+      background: #0f1c33;
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+
+    /* Header */
+    .app-header {
+      background: linear-gradient(180deg, #0b5ed7 0%, #1d70e8 100%);
+      color: #ffffff;
+      padding: 22px 20px 20px;
+      text-align: center;
+    }
+    .app-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 10px;
+      border-radius: 12px;
+      background: #0b1628;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+    }
+    .app-title { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+    .app-subtitle { font-size: 13px; color: #e8f1ff; margin-top: 4px; }
+
+    /* Body */
+    .app-body { padding: 18px; }
+
+    .section-box {
+      border: 1.5px solid #93c5fd;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      background: #ffffff;
+    }
+    .section-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e3a8a;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #0b5ed7;
+    }
+
+    /* Digital Hero */
+    .digital-hero { text-align: center; padding: 6px 4px 10px; }
+    .speed-row { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+    #speedVal {
+      font-size: clamp(54px, 14vw, 84px);
+      font-weight: 900;
+      line-height: 1;
+      color: #0b5ed7;
+      font-variant-numeric: tabular-nums;
+    }
+    #unitVal { font-size: 16px; font-weight: 800; color: #475569; letter-spacing: 1px; }
+    .heading-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #f0f7ff;
+      border: 1px solid #93c5fd;
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+
+    /* Progress Bar */
+    .progress-wrap { margin-top: 12px; }
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: #dbeafe;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #0b5ed7;
+      transition: width 0.25s ease-out, background-color 0.25s ease;
+    }
+    .progress-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      border: 1.5px solid #93c5fd;
+      border-radius: 12px;
+      padding: 11px 10px;
+      background: #f8fbff;
+      text-align: center;
+    }
+    .stat-title { font-size: 12px; color: #334155; font-weight: 600; }
+    .stat-number { font-size: 18px; font-weight: 800; color: #0b5ed7; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    /* Signal Bars */
+    .bars { display: flex; gap: 4px; align-items: flex-end; height: 16px; }
+    .bar { width: 5px; background: #cbd5e1; border-radius: 2px; }
+    .bar:nth-child(1) { height: 5px; }
+    .bar:nth-child(2) { height: 9px; }
+    .bar:nth-child(3) { height: 13px; }
+    .bar:nth-child(4) { height: 16px; }
+    .bar.good { background: #16a34a; }
+    .bar.fair { background: #eab308; }
+    .bar.weak { background: #dc2626; }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: #334155;
+      font-variant-numeric: tabular-nums;
+    }
+    .hidden { display: none; }
+    .sat-details {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #475569;
+}
+.sat-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+.sat-details p {
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+    /* Buttons */
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #0b5ed7;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    .btn-primary:hover { background: #094db3; }
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn-secondary {
+      padding: 10px 8px;
+      border: 1.5px solid #93c5fd;
+      border-radius: 10px;
+      background: #f0f7ff;
+      color: #0b5ed7;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-secondary.active {
+      background: #0b5ed7;
+      color: #ffffff;
+      border-color: #0b5ed7;
+    }
+
+    /* Bottom Summary Box */
+    .result-box {
+      background: #e6f2ff;
+      border: 1.5px solid #7fb5f5;
+      border-radius: 12px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+    .result-label { font-size: 12px; color: #1e3a8a; font-weight: 700; }
+    .result-main { font-size: 24px; font-weight: 800; color: #0b5ed7; margin: 3px 0; font-variant-numeric: tabular-nums; }
+    .result-sub { font-size: 12px; color: #334155; }
+
+    /* Orientation & Tablet/Laptop Layout */
+    @media (min-width: 720px) {
+      .app-card { max-width: 780px; }
+      .app-body {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        gap: 14px;
+        align-items: start;
+      }
+      .app-body > .section-box:first-child { grid-column: 1 / -1; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+      .controls-col { display: flex; flex-direction: column; }
+    }
+
+    @media (orientation: landscape) and (max-height: 520px) {
+      body { align-items: flex-start; padding: 10px; }
+      .app-header { padding: 12px 16px; }
+      .app-icon { display: none; }
+      .sat-note { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-card" id="appCard">
+    <div class="app-header">
+      <div class="app-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+          <path d="M12 4a9 9 0 1 0 9 9" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M12 13l5-5" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="12" cy="13" r="2" fill="#ffffff"/>
+        </svg>
+      </div>
+      <div class="app-title">GPS Speedometer v2.1</div>
+      <div class="app-subtitle">Responsive digital speed, orientation HUD &amp; trip monitor</div>
+    </div>
+
+    <div class="app-body">
+      <div class="section-box">
+        <div class="section-label">
+          <span id="rangeLabel">Digital Scale (0 - 300 km/h)</span>
+          <span class="badge" id="statusBadge">Idle</span>
+        </div>
+
+        <div class="digital-hero">
+          <div class="speed-row">
+            <div id="speedVal">0</div>
+            <div id="unitVal">KM/H</div>
+          </div>
+          <div class="heading-pill" id="headingPill">Heading: --</div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="progress-ticks">
+            <span>0</span>
+            <span id="tickMid">150</span>
+            <span id="tickMax">300+</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-title">Max Speed</div>
+          <div class="stat-number" id="maxSpeedVal">0 km/h</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Avg Speed</div>
+          <div class="stat-number" id="avgSpeedVal">0 km/h</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Distance</div>
+          <div class="stat-number" id="distanceVal">0.00 km</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Duration</div>
+          <div class="stat-number" id="durationVal">00:00:00</div>
+        </div>
+      </div>
+
+      <div class="controls-col">
+        <div class="section-box">
+          <div class="section-label">
+            <span id="signalLabel">GPS Signal: Standby</span>
+            <div class="bars" id="signalBars">
+              <div class="bar"></div>
+              <div class="bar"></div>
+              <div class="bar"></div>
+              <div class="bar"></div>
+            </div>
+          </div>
+          <div class="meta-row">
+            <span id="accuracyVal">Accuracy: --</span>
+            <span id="altitudeVal" class="hidden">Altitude: --</span>
+            <span id="lockAgeVal">Lock: Standby</span>
+          </div>
+          <details class="sat-details">
+  <summary>Why are satellite IDs not shown?</summary>
+  <p>Browser Geolocation only exposes accuracy (±m), not GPS/GLONASS/Galileo/NavIC IDs. Native apps or NMEA hardware are needed for satellite lists.</p>
+</details>
+        </div>
+
+        <button id="toggleBtn" class="btn-primary">Start Speedometer</button>
+        <div class="btn-row">
+          <button id="unitBtn" class="btn-secondary">km/h / mph</button>
+          <button id="mirrorBtn" class="btn-secondary" aria-pressed="false">Mirror HUD</button>
+          <button id="resetBtn" class="btn-secondary">Reset</button>
+        </div>
+
+        <div class="result-box">
+          <div class="result-label">Current GPS Status</div>
+          <div class="result-main" id="liveSummary">0 km/h</div>
+          <div class="result-sub" id="statusText">Press Start Speedometer to begin tracking</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_BAR_KMH = 300;
+    const MAX_ACCURACY_M = 50;
+    const SMOOTH_WINDOW = 3;
+
+    let watchId = null;
+    let timerInterval = null;
+    let isKmh = true;
+    let isMirrored = false;
+
+    let currentSpeedMs = 0;
+    let maxSpeedMs = 0;
+    let totalDistanceM = 0;
+    let elapsedSeconds = 0;
+    let lastPos = null;
+    let lastFixTime = 0;
+    let currentHeading = null;
+    let currentAltitude = null;
+    let speedSamples = [];
+
+    const el = {
+      appCard: document.getElementById("appCard"),
+      rangeLabel: document.getElementById("rangeLabel"),
+      statusBadge: document.getElementById("statusBadge"),
+      speedVal: document.getElementById("speedVal"),
+      unitVal: document.getElementById("unitVal"),
+      headingPill: document.getElementById("headingPill"),
+      progressFill: document.getElementById("progressFill"),
+      tickMid: document.getElementById("tickMid"),
+      tickMax: document.getElementById("tickMax"),
+      maxSpeedVal: document.getElementById("maxSpeedVal"),
+      avgSpeedVal: document.getElementById("avgSpeedVal"),
+      distanceVal: document.getElementById("distanceVal"),
+      durationVal: document.getElementById("durationVal"),
+      signalLabel: document.getElementById("signalLabel"),
+      bars: document.querySelectorAll("#signalBars .bar"),
+      accuracyVal: document.getElementById("accuracyVal"),
+      altitudeVal: document.getElementById("altitudeVal"),
+      lockAgeVal: document.getElementById("lockAgeVal"),
+      toggleBtn: document.getElementById("toggleBtn"),
+      unitBtn: document.getElementById("unitBtn"),
+      mirrorBtn: document.getElementById("mirrorBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      liveSummary: document.getElementById("liveSummary"),
+      statusText: document.getElementById("statusText")
+    };
+
+    function toDisplaySpeed(ms) { return isKmh ? ms * 3.6 : ms * 2.23694; }
+
+    function headingToCardinal(deg) {
+      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      return dirs[Math.round(((deg % 360) / 45)) % 8];
+    }
+
+    function formatDuration(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const rad = (d) => (d * Math.PI) / 180;
+      const dLat = rad(lat2 - lat1);
+      const dLon = rad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function updateProgress(ms) {
+      const kmh = ms * 3.6;
+      const pct = Math.min((kmh / MAX_BAR_KMH) * 100, 100);
+      el.progressFill.style.width = `${pct}%`;
+      if (kmh < 100) el.progressFill.style.backgroundColor = "#0b5ed7";
+      else if (kmh < 200) el.progressFill.style.backgroundColor = "#d97706";
+      else el.progressFill.style.backgroundColor = "#dc2626";
+    }
+
+    function updateSignal(accuracy) {
+      el.bars.forEach((b) => (b.className = "bar"));
+      el.accuracyVal.textContent = `Accuracy: \u00B1${Math.round(accuracy)} m`;
+      if (accuracy <= 10) {
+        el.signalLabel.textContent = "GPS Signal: Excellent";
+        el.bars.forEach((b) => b.classList.add("good"));
+      } else if (accuracy <= 25) {
+        el.signalLabel.textContent = "GPS Signal: Good";
+        for (let i = 0; i < 3; i++) el.bars[i].classList.add("good");
+      } else if (accuracy <= 50) {
+        el.signalLabel.textContent = "GPS Signal: Fair";
+        for (let i = 0; i < 2; i++) el.bars[i].classList.add("fair");
+      } else {
+        el.signalLabel.textContent = "GPS Signal: Weak";
+        el.bars[0].classList.add("weak");
+      }
+    }
+
+    function render() {
+      const unitLabel = isKmh ? "km/h" : "mph";
+      const maxBar = isKmh ? MAX_BAR_KMH : Math.round(MAX_BAR_KMH * 0.621371);
+      const spd = Math.round(toDisplaySpeed(currentSpeedMs));
+      const maxSpd = Math.round(toDisplaySpeed(maxSpeedMs));
+      const avgMs = elapsedSeconds > 0 ? totalDistanceM / elapsedSeconds : 0;
+      const avgSpd = Math.round(toDisplaySpeed(avgMs));
+      const dist = isKmh ? totalDistanceM / 1000 : totalDistanceM / 1609.344;
+
+      el.rangeLabel.textContent = `Digital Scale (0 - ${maxBar} ${unitLabel})`;
+      el.tickMid.textContent = Math.round(maxBar / 2);
+      el.tickMax.textContent = `${maxBar}+`;
+      el.speedVal.textContent = spd;
+      el.unitVal.textContent = unitLabel.toUpperCase();
+      el.liveSummary.textContent = `${spd} ${unitLabel}`;
+
+      if (currentHeading !== null && !Number.isNaN(currentHeading) && currentSpeedMs > 0.8) {
+        const deg = Math.round(currentHeading);
+        el.headingPill.textContent = `Heading: ${headingToCardinal(deg)} · ${deg}\u00B0`;
+      } else {
+        el.headingPill.textContent = "Heading: --";
+      }
+
+      if (currentAltitude !== null && !Number.isNaN(currentAltitude)) {
+        el.altitudeVal.textContent = `Altitude: ${Math.round(currentAltitude)} m`;
+        el.altitudeVal.classList.remove("hidden");
+      } else {
+        el.altitudeVal.classList.add("hidden");
+      }
+
+      el.maxSpeedVal.textContent = `${maxSpd} ${unitLabel}`;
+      el.avgSpeedVal.textContent = `${avgSpd} ${unitLabel}`;
+      el.distanceVal.textContent = `${dist.toFixed(2)} ${isKmh ? "km" : "mi"}`;
+      el.durationVal.textContent = formatDuration(elapsedSeconds);
+
+      if (lastFixTime > 0) {
+        const ageSec = Math.max(0, Math.round((Date.now() - lastFixTime) / 1000));
+        el.lockAgeVal.textContent = ageSec <= 3 ? "Lock: Live" : `Lock: ${ageSec}s ago`;
+      } else {
+        el.lockAgeVal.textContent = "Lock: Standby";
+      }
+
+      updateProgress(currentSpeedMs);
+    }
+
+    function toggleMirror() {
+      isMirrored = !isMirrored;
+      document.body.classList.toggle("hud-mode", isMirrored);
+      el.appCard.classList.toggle("mirrored", isMirrored);
+      el.mirrorBtn.classList.toggle("active", isMirrored);
+      el.mirrorBtn.setAttribute("aria-pressed", String(isMirrored));
+      el.mirrorBtn.textContent = isMirrored ? "Normal View" : "Mirror HUD";
+    }
+
+    function startTracking() {
+      if (!navigator.geolocation) {
+        el.statusText.textContent = "Geolocation is not supported in this browser.";
+        return;
+      }
+      el.statusBadge.textContent = "Active";
+      el.statusText.textContent = "Acquiring GPS lock...";
+      el.toggleBtn.textContent = "Stop Speedometer";
+
+      if (!timerInterval) {
+        timerInterval = setInterval(() => {
+          elapsedSeconds += 1;
+          el.durationVal.textContent = formatDuration(elapsedSeconds);
+          if (lastFixTime > 0) {
+            const ageSec = Math.max(0, Math.round((Date.now() - lastFixTime) / 1000));
+            el.lockAgeVal.textContent = ageSec <= 3 ? "Lock: Live" : `Lock: ${ageSec}s ago`;
+          }
+        }, 1000);
+      }
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, speed, heading, altitude, accuracy } = pos.coords;
+          updateSignal(accuracy);
+          lastFixTime = Date.now();
+          currentAltitude = altitude;
+
+          if (accuracy <= MAX_ACCURACY_M) {
+            let rawMs = speed !== null && speed >= 0 ? speed : 0;
+            if (lastPos && (speed === null || speed < 0)) {
+              const dt = (Date.now() - lastPos.ts) / 1000;
+              const d = haversine(lastPos.lat, lastPos.lon, latitude, longitude);
+              if (dt > 0 && d > 2) rawMs = d / dt;
+            }
+            speedSamples.push(rawMs);
+            if (speedSamples.length > SMOOTH_WINDOW) speedSamples.shift();
+            currentSpeedMs = speedSamples.reduce((a, b) => a + b, 0) / speedSamples.length;
+
+            if (currentSpeedMs > maxSpeedMs) maxSpeedMs = currentSpeedMs;
+            if (heading !== null && !Number.isNaN(heading)) currentHeading = heading;
+            if (lastPos) {
+              const d = haversine(lastPos.lat, lastPos.lon, latitude, longitude);
+              if (d > 2) totalDistanceM += d;
+            }
+            lastPos = { lat: latitude, lon: longitude, ts: Date.now() };
+            el.statusText.textContent = "Live GPS tracking enabled";
+          } else {
+            el.statusText.textContent = `Filtered weak fix (±${Math.round(accuracy)} m)`;
+          }
+          render();
+        },
+        (err) => {
+          el.statusBadge.textContent = "Error";
+          el.statusText.textContent = `GPS Error: ${err.message}`;
+        },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+      );
+    }
+
+    function stopTracking() {
+      if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+      if (timerInterval !== null) { clearInterval(timerInterval); timerInterval = null; }
+      currentSpeedMs = 0;
+      speedSamples = [];
+      el.statusBadge.textContent = "Paused";
+      el.signalLabel.textContent = "GPS Signal: Stopped";
+      el.toggleBtn.textContent = "Start Speedometer";
+      el.statusText.textContent = "Tracking paused";
+      render();
+    }
+
+    el.toggleBtn.addEventListener("click", () => (watchId === null ? startTracking() : stopTracking()));
+    el.unitBtn.addEventListener("click", () => { isKmh = !isKmh; render(); });
+    el.mirrorBtn.addEventListener("click", toggleMirror);
+    el.resetBtn.addEventListener("click", () => {
+      currentSpeedMs = 0; maxSpeedMs = 0; totalDistanceM = 0; elapsedSeconds = 0;
+      lastPos = null; lastFixTime = 0; currentHeading = null; currentAltitude = null; speedSamples = [];
+      el.accuracyVal.textContent = "Accuracy: --";
+      el.lockAgeVal.textContent = "Lock: Standby";
+      el.signalLabel.textContent = "GPS Signal: Standby";
+      el.bars.forEach((b) => (b.className = "bar"));
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
