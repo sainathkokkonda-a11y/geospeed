@@ -1,0 +1,98 @@
+</head>
+<body>
+  <div class="app-card" id="appCard">
+    <div class="app-header">
+      <div class="app-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+          <path d="M12 4a9 9 0 1 0 9 9" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M12 13l5-5" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="12" cy="13" r="2" fill="#ffffff"/>
+        </svg>
+      </div>
+      <div class="app-title">GPS Speedometer v2.1</div>
+      <div class="app-subtitle">Responsive digital speed, orientation HUD &amp; trip monitor</div>
+    </div>
+
+    <div class="app-body">
+      <div class="section-box">
+        <div class="section-label">
+          <span id="rangeLabel">Digital Scale (0 - 300 km/h)</span>
+          <span class="badge" id="statusBadge">Idle</span>
+        </div>
+
+        <div class="digital-hero">
+          <div class="speed-row">
+            <div id="speedVal">0</div>
+            <div id="unitVal">KM/H</div>
+          </div>
+          <div class="heading-pill" id="headingPill">Heading: --</div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="progress-ticks">
+            <span>0</span>
+            <span id="tickMid">150</span>
+            <span id="tickMax">300+</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-title">Max Speed</div>
+          <div class="stat-number" id="maxSpeedVal">0 km/h</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Avg Speed</div>
+          <div class="stat-number" id="avgSpeedVal">0 km/h</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Distance</div>
+          <div class="stat-number" id="distanceVal">0.00 km</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Duration</div>
+          <div class="stat-number" id="durationVal">00:00:00</div>
+        </div>
+      </div>
+
+      <div class="controls-col">
+        <div class="section-box">
+          <div class="section-label">
+            <span id="signalLabel">GPS Signal: Standby</span>
+            <div class="bars" id="signalBars">
+              <div class="bar"></div>
+              <div class="bar"></div>
+              <div class="bar"></div>
+              <div class="bar"></div>
+            </div>
+          </div>
+          <div class="meta-row">
+            <span id="accuracyVal">Accuracy: --</span>
+            <span id="altitudeVal" class="hidden">Altitude: --</span>
+            <span id="lockAgeVal">Lock: Standby</span>
+          </div>
+          <details class="sat-details">
+  <summary>Why are satellite IDs not shown?</summary>
+  <p>Browser Geolocation only exposes accuracy (±m), not GPS/GLONASS/Galileo/NavIC IDs. Native apps or NMEA hardware are needed for satellite lists.</p>
+</details>
+        </div>
+
+        <button id="toggleBtn" class="btn-primary">Start Speedometer</button>
+        <div class="btn-row">
+          <button id="unitBtn" class="btn-secondary">km/h / mph</button>
+          <button id="mirrorBtn" class="btn-secondary" aria-pressed="false">Mirror HUD</button>
+          <button id="resetBtn" class="btn-secondary">Reset</button>
+        </div>
+
+        <div class="result-box">
+          <div class="result-label">Current GPS Status</div>
+          <div class="result-main" id="liveSummary">0 km/h</div>
+          <div class="result-sub" id="statusText">Press Start Speedometer to begin tracking</div>
+        </div>
+      </div>
+    </div>
+  </div>
